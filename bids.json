@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "bids": [
+    {
+      "job_id": "40845917",
+      "title": "AI Automation Manager Property Ops",
+      "platform": "Freelancer",
+      "url": "https://www.freelancer.com/projects/ai-automation/Automation-Manager-Property-Ops.40845917",
+      "budget_max_usd": 30.0,
+      "bid_amount": null,
+      "bid_days": null,
+      "date_found": "2026-12-01",
+      "bid_date": null,
+      "status": "lead",
+      "notes": "Phase-1 proposal drafted ($20 / 7 days); bid NOT placed yet \u2014 awaiting Roger's tap",
+      "follow_ups": [],
+      "outcome": null,
+      "amount_earned": null,
+      "fee": null,
+      "net": null,
+      "updated_at": "2026-12-02"
+    }
+  ]
+}

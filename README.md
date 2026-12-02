@@ -30,6 +30,16 @@ python3 gig_hunter_find.py           # full run, all pages, saves a JSON file
 Runs on anything with Python 3 — it was built and run on a laptop and on a
 Moto G 2026 phone in Termux with no changes.
 
+## Bid tracker + proposal drafts (slice 2)
+
+- `bid_tracker.py` — JSON ledger (`bids.json`) of jobs found, bids placed,
+  follow-ups, and outcomes. A person decides and sends; the software only
+  tracks. Seeded with the AI Automation Manager job (Project 40845917) as
+  a lead; bid not placed.
+- `proposal_draft.py` — fills the Phase-1 proposal template from a job
+  listing for human review. Never sends or places anything.
+- Tests: `test_bid_tracker.py`, `test_proposal_draft.py` (53 tests total).
+
 ## Live runs (real output, not a demo)
 
 - **2026-12-01, first run:** 288 projects ranked (budget max >= $20 USD).
