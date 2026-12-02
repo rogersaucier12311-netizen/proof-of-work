@@ -45,6 +45,27 @@ It only reads the public projects API. It never logs in, never places a
 bid, never sends a message. Finding is automated; deciding and bidding are
 done by a person. That line is deliberate.
 
+## Audits — phone and Lenovo inventory scripts
+
+Two read-only audit scripts that inventory a machine before any build
+work starts. Neither moves, deletes, renames, or syncs anything, and
+neither prints the contents of secret files — those are listed by name
+only.
+
+- **`audits/phone_audit.sh`** — Moto G 2026, run in Termux. Inventories
+  all of shared storage plus Termux home, SHA-256 manifests, duplicates,
+  and the AGIOS target hunt. Outputs to `~/audit/`. Run plugged in on
+  Wi-Fi; hashing ~100 GB takes hours. What it found on the real run
+  (2026-11-29): 16,167 files in shared storage + 42,066 in Termux home,
+  the 10.57 GB `apex_phone_build.db` and 3.05 GB `continuity.db`, and a
+  Termux reset dated 2026-06-06.
+- **`audits/lenovo_audit.ps1`** — Lenovo IdeaCentre AIO, run in
+  PowerShell. Storage breakdown, WSL2/Ubuntu + 1 TB drive checks,
+  Syncthing folder locations, AGIOS target hunt, full SHA-256 manifest,
+  duplicates, sensitive-name list (names only), resume hunt, and a
+  Codex/Ollama/Docker inventory. Outputs to `%USERPROFILE%\Audit`.
+  `-QuickTest` runs the short version first (Documents manifest only).
+
 ## More coming
 
 Audit scripts and the executable pieces of the AGIOS build land here as
