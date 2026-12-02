@@ -76,6 +76,27 @@ only.
   Codex/Ollama/Docker inventory. Outputs to `%USERPROFILE%\Audit`.
   `-QuickTest` runs the short version first (Documents manifest only).
 
+## ts-cli-demo — TypeScript local-first AI CLI (portfolio demo)
+
+A small TypeScript demo CLI built as portfolio proof for a local-first AI
+CLI job: a provider/model picker (Ollama, OpenAI-compatible, deterministic
+stub), an agent loop with retries/timeouts/caps/logging/safe cancellation,
+an MCP client, an OpenAPI integration (spec → tools), and
+Windows/macOS/Linux installers, with tests and a smoke script.
+
+- `ts-cli-demo/` — the demo. Verified on this VM (Node v24.22.1):
+  clean build, **52/52 tests pass**, smoke script **9 passed, 0 failed**.
+  No secrets: all keys come from environment variables only.
+- `ts-cli-demo-research/` — the research behind it (`RESEARCH.md` with
+  pinned versions and doc links, `PATTERNS.md` with the patterns ported
+  from the Python work).
+
+This is a demo, not a product: it proves the patterns in miniature, it is
+not the client's tool, and it must not be presented as production
+TypeScript CLI experience at scale. Not yet verified: the Windows/macOS
+installers end to end, a live Ollama happy path, and a live
+OpenAI-compatible call (no key exists for the demo).
+
 ## More coming
 
 Audit scripts and the executable pieces of the AGIOS build land here as

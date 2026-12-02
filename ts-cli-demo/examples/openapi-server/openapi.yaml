@@ -1,0 +1,95 @@
+openapi: 3.0.3
+info:
+  title: Pets Example API
+  version: 1.0.0
+  description: >-
+    Tiny example API for the ts-cli-demo OpenAPI integration. Served by the
+    zero-dependency server in server.mjs (same directory). Auth is optional
+    for the GETs and required for POST, per the spec.
+servers:
+  - url: http://localhost:18080
+    description: Local example server (port from OPENAPI_EXAMPLE_PORT, default 18080)
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      summary: List all pets
+      responses:
+        '200':
+          description: A list of pets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pet'
+    post:
+      operationId: createPet
+      summary: Create a pet
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPet'
+      responses:
+        '201':
+          description: Pet created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '400':
+          description: Invalid request body (e.g. missing name)
+        '401':
+          description: Missing or invalid bearer token
+  /pets/{id}:
+    get:
+      operationId: getPetById
+      summary: Get a pet by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The pet's id
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The pet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+        '404':
+          description: No pet with that id
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Pet:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        species:
+          type: string
+    NewPet:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        species:
+          type: string
