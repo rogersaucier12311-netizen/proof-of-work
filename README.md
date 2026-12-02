@@ -1,0 +1,51 @@
+# proof-of-work
+
+Working code that runs. This repo is my public proof of work for freelance
+contracts: the tools I actually built and ran, with their real output.
+
+## gig_hunter_find.py — freelance job finder
+
+A single-file Python script (standard library only, no dependencies, no
+login, no API key) that searches Freelancer's public projects API for jobs
+matching a set of skills, normalizes budgets to USD, scores each job, and
+prints a ranked list.
+
+What it does:
+
+- Queries `freelancer.com/api/projects/0.1/projects/active/` for exact
+  skill matches only (Python, AI Automation, Automation, Software
+  Architecture, and related skills — 8 skills in the current run).
+- Normalizes every budget to USD before ranking, so jobs priced in other
+  currencies don't crowd out dollar jobs.
+- Scores jobs on budget, bid count, and recency, and saves the full ranked
+  list as JSON.
+
+Run it:
+
+```sh
+python3 gig_hunter_find.py --quick   # 1 page per skill, top 10, ~30 seconds
+python3 gig_hunter_find.py           # full run, all pages, saves a JSON file
+```
+
+Runs on anything with Python 3 — it was built and run on a laptop and on a
+Moto G 2026 phone in Termux with no changes.
+
+## Live runs (real output, not a demo)
+
+- **2026-12-01, first run:** 288 projects ranked (budget max >= $20 USD).
+  Top result: "AI Automation Manager, Property Ops" — $30 max, 36 bids,
+  posted 0h earlier.
+- **2026-12-01, same evening, on the phone (Termux):** 289 projects
+  ranked, saved to `runs/2026-12-01-2205-find.json`. Same job on top at
+  39 bids.
+
+## What it does not do
+
+It only reads the public projects API. It never logs in, never places a
+bid, never sends a message. Finding is automated; deciding and bidding are
+done by a person. That line is deliberate.
+
+## More coming
+
+Audit scripts and the executable pieces of the AGIOS build land here as
+they are verified to run.
