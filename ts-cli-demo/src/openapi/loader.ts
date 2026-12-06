@@ -145,6 +145,7 @@ function synthesizeOperationId(method: string, path: string): string {
  */
 export function enumerateOperations(document: Record<string, unknown>): OpenApiOperation[] {
   const operations: OpenApiOperation[] = [];
+  const seenIds = new Set<string>();
   const paths = (document.paths ?? {}) as Record<string, Record<string, unknown>>;
   for (const [path, pathItem] of Object.entries(paths)) {
     if (!pathItem || typeof pathItem !== 'object') continue;
@@ -159,11 +160,16 @@ export function enumerateOperations(document: Record<string, unknown>): OpenApiO
       const opParams = Array.isArray(op.parameters)
         ? (op.parameters as OpenApiParameter[])
         : [];
+      const opId =
+        typeof op.operationId === 'string' && op.operationId.length > 0
+          ? op.operationId
+          : `${method}_${path.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '')}`;
+      if (seenIds.has(opId)) {
+        throw new OpenApiSpecError(`Duplicate operationId ${JSON.stringify(opId)} in spec`);
+      }
+      seenIds.add(opId);
       operations.push({
-        operationId:
-          typeof op.operationId === 'string' && op.operationId.length > 0
-            ? op.operationId
-            : synthesizeOperationId(method, path),
+        operationId: opId,
         method,
         path,
         summary: typeof op.summary === 'string' ? op.summary : undefined,

@@ -145,19 +145,51 @@ def load_job(job_json=None, from_run=None, job_id=None):
             raise ValueError("--from-run needs --id to pick one project")
         with open(from_run) as f:
             data = json.load(f)
-        for project in data.get("projects", []):
-            if str(project.get("id")) == str(job_id):
+        if not isinstance(data, dict) or not isinstance(
+                data.get("projects"), list):
+            raise ValueError(f"{from_run} is not a finder run file")
+        for project in data["projects"]:
+            if isinstance(project, dict) and str(project.get("id")) == str(job_id):
                 return project
         raise ValueError(f"job {job_id} not found in {from_run}")
     raise ValueError("no job source given")
 
 
+def _to_float(value):
+    """float(value) for real numbers / numeric strings, else None."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if out == out and abs(out) != float("inf") else None
+
+
+def _to_int(value):
+    f = _to_float(value)
+    return int(f) if f is not None else None
+
+
+def _normalize_skills(skills):
+    """Skill entries as plain names (raw API dicts carry id+name)."""
+    out = []
+    for s in skills or []:
+        if isinstance(s, dict):
+            name = s.get("name")
+            if name:
+                out.append(str(name))
+        elif s:
+            out.append(str(s))
+    return out
+
+
 def money(job):
     """(min, max, currency, max_usd) with sensible fallbacks."""
-    bmin = job.get("budget_min")
-    bmax = job.get("budget_max")
+    bmin = _to_float(job.get("budget_min"))
+    bmax = _to_float(job.get("budget_max"))
     currency = job.get("currency") or "USD"
-    max_usd = job.get("budget_max_usd")
+    max_usd = _to_float(job.get("budget_max_usd"))
     if max_usd is None and bmax is not None:
         max_usd = bmax if str(currency).upper() == "USD" else None
     return bmin, bmax, currency, max_usd
@@ -169,16 +201,23 @@ def draft_proposal(job, description=None, bid_amount=None, bid_days=None,
     title = job.get("title") or "[JOB TITLE]"
     url = job.get("url") or ""
     platform = job.get("platform") or "Freelancer"
-    skills = job.get("skills") or []
+    skills = _normalize_skills(job.get("skills"))
     requirements = job.get("requirements")
     if requirements is None:
         requirements = extract_requirements(description)
+    elif isinstance(requirements, str):
+        requirements = [requirements]
     bmin, bmax, currency, max_usd = money(job)
+    bid_amount = _to_float(bid_amount)
+    bid_days = _to_int(bid_days)
+
+    def amt(v):
+        return f"${v:g}" if str(currency).upper() == "USD" else f"{v:g}"
 
     if bmin is not None and bmax is not None:
-        budget_line = f"${bmin:g}–${bmax:g} {currency}"
+        budget_line = f"{amt(bmin)}–{amt(bmax)} {currency}"
     elif bmax is not None:
-        budget_line = f"up to ${bmax:g} {currency}"
+        budget_line = f"up to {amt(bmax)} {currency}"
     else:
         budget_line = "[BUDGET NOT STATED]"
     if max_usd is not None:

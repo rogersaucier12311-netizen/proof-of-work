@@ -59,6 +59,15 @@ if (-not $npmCmd) {
 # NOTE: deliberately `npm install -g .` run from the repo directory. Do NOT
 # use an `npm install -g github:<owner>/<repo>#<path>` form — that form is
 # unverified for this repo layout.
+if (-not (Test-Path "node_modules")) {
+    Write-Host "==> Installing dependencies (npm ci --ignore-scripts) ..."
+    npm ci --ignore-scripts
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+Write-Host "==> Building ts-cli-demo (npm run build) ..."
+npm run build
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 Write-Host "==> Installing ts-cli-demo globally (npm install -g .) ..."
 npm install -g .
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

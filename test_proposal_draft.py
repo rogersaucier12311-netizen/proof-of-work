@@ -18,8 +18,9 @@ import proposal_draft as pd  # noqa: E402
 
 DRAFTER = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                        "proposal_draft.py")
+# Committed sample finder run (the real runs/ output is gitignored).
 RUN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "runs", "2026-12-01-2140-find.json")
+                        "fixtures", "2026-12-01-2140-find.json")
 
 DESCRIPTION = (
     "We run a small property management business and do everything by hand. "
@@ -149,8 +150,21 @@ class TestDraftProposal(unittest.TestCase):
         job = make_job(budget_min=None, budget_max=5000.0, currency="INR",
                        budget_max_usd=None)
         text = pd.draft_proposal(job, description=DESCRIPTION)
-        self.assertIn("up to $5000 INR", text)
+        self.assertIn("up to 5000 INR", text)
         self.assertNotIn("USD max", text)
+
+    def test_string_budgets_do_not_crash(self):
+        job = make_job(budget_min="10", budget_max="30")
+        text = pd.draft_proposal(job, description=DESCRIPTION,
+                                 bid_amount="20", bid_days="7")
+        self.assertIn("$10–$30 USD", text)
+        self.assertIn("$20 / 7 days (Phase 1 only)", text)
+
+    def test_dict_shaped_skills_are_normalized(self):
+        job = make_job(skills=[{"id": 1, "name": "Python"},
+                               {"id": 2, "name": "Automation"}])
+        text = pd.draft_proposal(job, description=DESCRIPTION)
+        self.assertIn("Python, Automation", text)
 
 
 class TestLoadJob(unittest.TestCase):
@@ -180,6 +194,14 @@ class TestLoadJob(unittest.TestCase):
     def test_load_no_source_rejected(self):
         with self.assertRaises(ValueError):
             pd.load_job()
+
+    def test_load_list_shaped_run_rejected_as_value_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "run.json")
+            with open(path, "w") as f:
+                json.dump([{"id": 1, "title": "T"}], f)
+            with self.assertRaises(ValueError):
+                pd.load_job(from_run=path, job_id=1)
 
 
 class TestCLI(unittest.TestCase):

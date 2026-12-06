@@ -55,7 +55,7 @@ export interface AgentConfig {
   perAttemptTimeoutMs?: number;
   /** Overall run deadline in ms (default 120000). */
   overallDeadlineMs?: number;
-  /** Max provider-call attempts per turn (default 3). */
+  /** Max provider-call totalAttempts per turn (default 3). */
   maxAttempts?: number;
   /** Backoff base in ms (default 1000). */
   backoffBaseMs?: number;
@@ -76,7 +76,7 @@ export interface AgentResult {
   outcome: TerminalOutcome;
   /** Final answer (truncated at maxOutputChars when `truncated`). */
   output: string;
-  /** Provider call attempts used across all turns. */
+  /** Provider call totalAttempts used across all turns. */
   attempts: number;
   /** Tool-calling turns used. */
   turns: number;
@@ -180,7 +180,7 @@ export async function runAgent(prompt: string, config: AgentConfig): Promise<Age
   // Non-idempotent tool outcomes, keyed by name + canonical arguments.
   const nonIdempotentDone = new Map<string, NonIdempotentOutcome>();
 
-  let attempts = 0;
+  let totalAttempts = 0;
   let turns = 0;
   let toolExecutions = 0;
   let lastError: string | undefined;
@@ -188,7 +188,7 @@ export async function runAgent(prompt: string, config: AgentConfig): Promise<Age
   const cancelled = (): AgentResult => ({
     outcome: 'cancelled',
     output: '',
-    attempts,
+    attempts: totalAttempts,
     turns,
     toolCalls: toolExecutions,
     error: 'cancelled',
@@ -205,26 +205,26 @@ export async function runAgent(prompt: string, config: AgentConfig): Promise<Age
 
   while (true) {
     if (isCancelled()) {
-      logger.info('agent.cancelled', { attempts, turns });
+      logger.info('agent.cancelled', { attempts: totalAttempts, turns });
       return cancelled();
     }
     if (timeLeft() <= 0) {
-      logger.warning('agent.budget_exhausted', { attempts, turns });
+      logger.warning('agent.budget_exhausted', { attempts: totalAttempts, turns });
       return {
         outcome: 'budget_exhausted',
         output: '',
-        attempts,
+        attempts: totalAttempts,
         turns,
         toolCalls: toolExecutions,
         error: 'overall deadline exceeded',
       };
     }
     if (turns >= maxTurns) {
-      logger.warning('agent.looped', { attempts, turns, max_turns: maxTurns });
+      logger.warning('agent.looped', { attempts: totalAttempts, turns, max_turns: maxTurns });
       return {
         outcome: 'looped',
         output: '',
-        attempts,
+        attempts: totalAttempts,
         turns,
         toolCalls: toolExecutions,
         error: `model kept calling tools for ${maxTurns} turns`,
@@ -233,29 +233,31 @@ export async function runAgent(prompt: string, config: AgentConfig): Promise<Age
 
     // --- Provider call, with retries -------------------------------------
     let result: Awaited<ReturnType<Provider['chat']>> | undefined;
-    while (attempts < maxAttempts) {
+    let turnAttempts = 0;
+    while (turnAttempts < maxAttempts) {
       if (isCancelled()) {
-        logger.info('agent.cancelled', { attempts, turns });
+        logger.info('agent.cancelled', { attempts: totalAttempts, turns });
         return cancelled();
       }
       const remaining = timeLeft();
       if (remaining <= 0) {
-        logger.warning('agent.budget_exhausted', { attempts, turns });
+        logger.warning('agent.budget_exhausted', { attempts: totalAttempts, turns });
         return {
           outcome: 'budget_exhausted',
           output: '',
-          attempts,
+          attempts: totalAttempts,
           turns,
           toolCalls: toolExecutions,
           error: 'overall deadline exceeded',
         };
       }
       const timeoutMs = Math.min(perAttemptMs, remaining);
-      attempts += 1;
+      turnAttempts += 1;
+      totalAttempts += 1;
       const { signal, cancel } = attemptSignal(config.signal, timeoutMs);
       try {
         logger.info('provider.call.started', {
-          attempt: attempts,
+          attempt: totalAttempts,
           model: config.model,
           timeout_ms: timeoutMs,
         });
@@ -271,67 +273,67 @@ export async function runAgent(prompt: string, config: AgentConfig): Promise<Age
           signal,
         });
         cancel();
-        logger.info('provider.call.succeeded', { attempt: attempts });
+        logger.info('provider.call.succeeded', { attempt: totalAttempts });
         break;
       } catch (err) {
         cancel();
         if (isCancelled()) {
-          logger.info('agent.cancelled', { attempts, turns });
+          logger.info('agent.cancelled', { attempts: totalAttempts, turns });
           return cancelled();
         }
         lastError = messageOf(err);
         const retryable = isRetryable(err);
         logger.warning('provider.call.failed', {
-          attempt: attempts,
+          attempt: totalAttempts,
           error: lastError,
           retryable,
         });
         if (timeLeft() <= 0) {
-          logger.warning('agent.budget_exhausted', { attempts, turns });
+          logger.warning('agent.budget_exhausted', { attempts: totalAttempts, turns });
           return {
             outcome: 'budget_exhausted',
             output: '',
-            attempts,
+            attempts: totalAttempts,
             turns,
             toolCalls: toolExecutions,
             error: 'overall deadline exceeded',
           };
         }
         if (!retryable) {
-          logger.error('agent.hard_error', { attempts, turns, error: lastError });
+          logger.error('agent.hard_error', { attempts: totalAttempts, turns, error: lastError });
           return {
             outcome: 'hard_error',
             output: '',
-            attempts,
+            attempts: totalAttempts,
             turns,
             toolCalls: toolExecutions,
             error: lastError,
           };
         }
-        if (attempts >= maxAttempts) {
-          logger.warning('agent.gave_up', { attempts, turns, error: lastError });
+        if (turnAttempts >= maxAttempts) {
+          logger.warning('agent.gave_up', { attempts: totalAttempts, turns, error: lastError });
           return {
             outcome: 'gave_up',
             output: '',
-            attempts,
+            attempts: totalAttempts,
             turns,
             toolCalls: toolExecutions,
             error: lastError,
           };
         }
         // Full-jitter exponential backoff, clamped to the deadline.
-        const delay = random() * Math.min(backoffCapMs, backoffBaseMs * 2 ** (attempts - 1));
+        const delay = random() * Math.min(backoffCapMs, backoffBaseMs * 2 ** (totalAttempts - 1));
         const clamped = Math.min(delay, Math.max(0, timeLeft()));
         logger.info('agent.retry.backoff', {
-          attempt: attempts,
+          attempt: totalAttempts,
           backoff_ms: Math.round(clamped),
         });
         if (clamped <= 0) {
-          logger.warning('agent.budget_exhausted', { attempts, turns });
+          logger.warning('agent.budget_exhausted', { attempts: totalAttempts, turns });
           return {
             outcome: 'budget_exhausted',
             output: '',
-            attempts,
+            attempts: totalAttempts,
             turns,
             toolCalls: toolExecutions,
             error: 'overall deadline exceeded',
@@ -340,7 +342,7 @@ export async function runAgent(prompt: string, config: AgentConfig): Promise<Age
         try {
           await sleep(clamped, config.signal);
         } catch {
-          logger.info('agent.cancelled', { attempts, turns });
+          logger.info('agent.cancelled', { attempts: totalAttempts, turns });
           return cancelled();
         }
       }
@@ -351,7 +353,7 @@ export async function runAgent(prompt: string, config: AgentConfig): Promise<Age
       return {
         outcome: 'gave_up',
         output: '',
-        attempts,
+        attempts: totalAttempts,
         turns,
         toolCalls: toolExecutions,
         error: lastError ?? 'provider call failed',
@@ -369,7 +371,7 @@ export async function runAgent(prompt: string, config: AgentConfig): Promise<Age
         truncated = true;
       }
       logger.info('agent.succeeded', {
-        attempts,
+        attempts: totalAttempts,
         turns,
         tool_calls: toolExecutions,
         truncated,
@@ -377,7 +379,7 @@ export async function runAgent(prompt: string, config: AgentConfig): Promise<Age
       return {
         outcome: 'success',
         output,
-        attempts,
+        attempts: totalAttempts,
         turns,
         toolCalls: toolExecutions,
         ...(truncated ? { truncated: true } : {}),
@@ -405,7 +407,12 @@ export async function runAgent(prompt: string, config: AgentConfig): Promise<Age
         continue;
       }
       try {
-        const value = await tool.execute(call.arguments, { signal: config.signal });
+        const toolBudgetMs = Math.max(1, Math.min(perAttemptMs, deadlineMs - (Date.now() - startedAt)));
+        const timeoutSig = AbortSignal.timeout(toolBudgetMs);
+        const toolSignal = config.signal
+          ? AbortSignal.any([config.signal, timeoutSig])
+          : timeoutSig;
+        const value = await tool.execute(call.arguments, { signal: toolSignal });
         toolExecutions += 1;
         if (!tool.idempotent) {
           nonIdempotentDone.set(key, { ok: true, value });

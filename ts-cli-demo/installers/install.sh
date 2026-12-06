@@ -52,6 +52,13 @@ fi
 # NOTE: deliberately `npm install -g .` run from the repo directory. Do NOT
 # use an `npm install -g github:<owner>/<repo>#<path>` form — that form is
 # unverified for this repo layout.
+if [ ! -d node_modules ]; then
+  echo "==> Installing dependencies (npm ci --ignore-scripts) ..."
+  npm ci --ignore-scripts
+fi
+echo "==> Building ts-cli-demo (npm run build) ..."
+npm run build
+
 echo "==> Installing ts-cli-demo globally (npm install -g .) ..."
 npm install -g .
 

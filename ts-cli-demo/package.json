@@ -1,1 +1,34 @@
-{"bin":{"ts-cli-demo":"./dist/src/cli.js"},"dependencies":{"@modelcontextprotocol/sdk":"1.32.2","@readme/openapi-parser":"10.0.0","commander":"14.0.3"},"description":"Small TypeScript demo CLI (portfolio proof).","devDependencies":{"@types/node":"24.19.4","typescript":"5.9.3"},"engines":{"node":">=20"},"name":"ts-cli-demo","scripts":{"build":"tsc -p tsconfig.json","smoke":"bash scripts/smoke.sh","test":"npm run build && node --test 'dist/tests/*.test.js' 'dist/src/tests/*.test.js'"},"type":"module","version":"0.1.0"}
+{
+  "bin": {
+    "ts-cli-demo": "./dist/src/cli.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@readme/openapi-parser": "10.0.0",
+    "commander": "14.0.3"
+  },
+  "description": "Small TypeScript demo CLI (portfolio proof).",
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "ts-cli-demo",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "smoke": "bash scripts/smoke.sh",
+    "test": "npm run build && node --test 'dist/tests/*.test.js' 'dist/src/tests/*.test.js'",
+    "prepare": "npm run build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "type": "module",
+  "version": "0.1.0",
+  "files": [
+    "dist/",
+    "README.md",
+    "installers/",
+    "examples/"
+  ]
+}

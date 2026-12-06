@@ -132,7 +132,19 @@ export class OpenAiCompatibleProvider implements Provider {
           headers: this.headers(),
           body: JSON.stringify({
             model: req.model,
-            messages: req.messages.map((m) => ({ role: m.role, content: m.content })),
+            messages: req.messages.map((m) => {
+          const msg: Record<string, unknown> = { role: m.role, content: m.content };
+          if (m.name) msg.name = m.name;
+          if (m.toolCallId) msg.tool_call_id = m.toolCallId;
+          if (m.toolCalls?.length) {
+            msg.tool_calls = m.toolCalls.map((tc) => ({
+              id: tc.id,
+              type: "function",
+              function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
+            }));
+          }
+          return msg;
+        }),
             ...(req.maxTokens ? { max_tokens: req.maxTokens } : {}),
             ...(tools?.length ? { tools } : {}),
           }),

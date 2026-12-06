@@ -218,6 +218,7 @@ export async function executeOperation(
   }
 
   const url = `${base}${path}${query.toString() ? `?${query}` : ''}`;
+  const safeUrl = url.replace(/\?.*$/, "?<redacted>");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
@@ -231,7 +232,7 @@ export async function executeOperation(
   } catch (err) {
     if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
       throw new OpenApiCallError(
-        `Request to ${op.method.toUpperCase()} ${url} timed out after ${timeoutMs} ms.`,
+        `Request to ${op.method.toUpperCase()} ${safeUrl} timed out after ${timeoutMs} ms.`,
         'timeout',
       );
     }
@@ -250,7 +251,7 @@ export async function executeOperation(
       );
     }
     throw new OpenApiCallError(
-      `Network error calling ${op.method.toUpperCase()} ${url}: ${
+      `Network error calling ${op.method.toUpperCase()} ${safeUrl}: ${
         err instanceof Error ? err.message : String(err)
       }`,
       'network',
@@ -273,7 +274,7 @@ export async function executeOperation(
   if (!response.ok) {
     const snippet = text.length > 300 ? `${text.slice(0, 300)}…` : text;
     throw new OpenApiCallError(
-      `HTTP ${response.status} ${response.statusText} for ${op.method.toUpperCase()} ${url}` +
+      `HTTP ${response.status} ${response.statusText} for ${op.method.toUpperCase()} ${safeUrl}` +
         (snippet ? `: ${snippet}` : ''),
       'http',
       response.status,

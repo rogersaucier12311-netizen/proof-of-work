@@ -148,7 +148,19 @@ export class OllamaProvider implements Provider {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             model: req.model,
-            messages: req.messages.map((m) => ({ role: m.role, content: m.content })),
+            messages: req.messages.map((m) => {
+          const msg: Record<string, unknown> = { role: m.role, content: m.content };
+          if (m.name) msg.name = m.name;
+          if (m.toolCallId) msg.tool_call_id = m.toolCallId;
+          if (m.toolCalls?.length) {
+            msg.tool_calls = m.toolCalls.map((tc) => ({
+              id: tc.id,
+              type: "function",
+              function: { name: tc.name, arguments: tc.arguments },
+            }));
+          }
+          return msg;
+        }),
             stream: false,
             ...(req.maxTokens ? { options: { num_predict: req.maxTokens } } : {}),
             ...(tools?.length ? { tools } : {}),

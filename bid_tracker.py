@@ -37,6 +37,7 @@ Usage:
 import argparse
 import datetime as dt
 import json
+import math
 import os
 import sys
 import tempfile
@@ -65,9 +66,43 @@ def parse_amount(text, what="amount"):
         value = float(text)
     except (TypeError, ValueError):
         raise ValueError(f"invalid {what} {text!r}: must be a number")
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(
+            f"invalid {what} {text!r}: must be a finite, non-negative number")
+    return value
+
+
+def parse_days(text, what="days"):
+    try:
+        value = int(text)
+    except (TypeError, ValueError):
+        raise ValueError(f"invalid {what} {text!r}: must be an integer")
     if value < 0:
         raise ValueError(f"invalid {what} {text!r}: must not be negative")
     return value
+
+
+def _check_amount(value, what):
+    """Library-level amount validation (CLI values arrive as floats)."""
+    if value is None:
+        return None
+    try:
+        fvalue = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"invalid {what} {value!r}: must be a number")
+    if not math.isfinite(fvalue) or fvalue < 0:
+        raise ValueError(
+            f"invalid {what} {value!r}: must be a finite, non-negative number")
+    return fvalue
+
+
+def _check_days(value, what="bid_days"):
+    if value is None:
+        return None
+    if isinstance(value, bool) or int(value) != value or value < 0:
+        raise ValueError(
+            f"invalid {what} {value!r}: must be a non-negative integer")
+    return int(value)
 
 
 def new_ledger():
@@ -84,6 +119,12 @@ def load_ledger(path):
         raise ValueError(f"{path} is not a bid ledger (no 'bids' list)")
     if not isinstance(data["bids"], list):
         raise ValueError(f"{path} is not a bid ledger ('bids' is not a list)")
+    for i, bid in enumerate(data["bids"]):
+        if not isinstance(bid, dict) or "job_id" not in bid \
+                or "status" not in bid:
+            raise ValueError(
+                f"{path} is not a bid ledger (entry {i} is not a bid "
+                f"with job_id/status)")
     return data
 
 
@@ -146,6 +187,9 @@ def add_bid(data, job_id, title, platform, url=None, budget_max_usd=None,
             f"(use 'update' to change it)")
     date_found = date_found or today_str()
     parse_date(date_found, "date_found")
+    budget_max_usd = _check_amount(budget_max_usd, "budget_max_usd")
+    bid_amount = _check_amount(bid_amount, "bid_amount")
+    bid_days = _check_days(bid_days)
     bid = empty_bid(job_id, title, platform, date_found)
     bid["url"] = url
     bid["budget_max_usd"] = budget_max_usd
@@ -159,13 +203,26 @@ def add_bid(data, job_id, title, platform, url=None, budget_max_usd=None,
 def update_bid(bid, status=None, bid_amount=None, bid_days=None,
                bid_date=None, outcome=None, amount_earned=None,
                fee=None, net=None, notes=None):
-    """Apply updates in place. Returns a list of warnings (may be empty)."""
+    """Apply updates in place. Returns a list of warnings (may be empty).
+
+    Everything is validated BEFORE anything is mutated, so a rejected
+    update leaves the bid untouched.
+    """
+    # --- validate first (no mutation yet) --------------------------------
+    if status is not None and status not in STATUSES:
+        raise ValueError(
+            f"invalid status {status!r}; must be one of "
+            f"{', '.join(STATUSES)}")
+    if bid_date is not None:
+        parse_date(bid_date, "bid_date")
+    bid_amount = _check_amount(bid_amount, "bid_amount")
+    bid_days = _check_days(bid_days)
+    amount_earned = _check_amount(amount_earned, "amount_earned")
+    fee = _check_amount(fee, "fee")
+    net = _check_amount(net, "net")
+
     warnings = []
     if status is not None:
-        if status not in STATUSES:
-            raise ValueError(
-                f"invalid status {status!r}; must be one of "
-                f"{', '.join(STATUSES)}")
         if ORDER[status] < ORDER[bid["status"]]:
             warnings.append(
                 f"status moves backwards ({bid['status']} -> {status}); "
@@ -178,7 +235,6 @@ def update_bid(bid, status=None, bid_amount=None, bid_days=None,
     if bid_days is not None:
         bid["bid_days"] = bid_days
     if bid_date is not None:
-        parse_date(bid_date, "bid_date")
         bid["bid_date"] = bid_date
     if outcome is not None:
         bid["outcome"] = outcome
@@ -188,9 +244,11 @@ def update_bid(bid, status=None, bid_amount=None, bid_days=None,
         bid["fee"] = fee
     if net is not None:
         bid["net"] = net
-    if (bid.get("amount_earned") is not None
-            and bid.get("fee") is not None
-            and bid.get("net") is None):
+    elif (amount_earned is not None or fee is not None) \
+            and bid.get("amount_earned") is not None \
+            and bid.get("fee") is not None:
+        # Earned/fee changed: recompute net even if one was auto-computed
+        # (or explicitly set) before — a stale net is a wrong ledger.
         bid["net"] = round(bid["amount_earned"] - bid["fee"], 2)
     if notes is not None:
         bid["notes"] = notes
@@ -224,9 +282,11 @@ def follow_ups_due(data, days=7, on=None):
         if age < days:
             continue
         follow_ups = bid.get("follow_ups") or []
-        if follow_ups:
-            last = max(parse_date(f["date"], "follow-up date")
-                       for f in follow_ups if f.get("date"))
+        fu_dates = [parse_date(f["date"], "follow-up date")
+                    for f in follow_ups
+                    if isinstance(f, dict) and f.get("date")]
+        if fu_dates:
+            last = max(fu_dates)
             if (on - last).days < days:
                 continue
         due.append((bid, age))
@@ -296,9 +356,9 @@ def build_parser():
     p.add_argument("--title", required=True)
     p.add_argument("--platform", required=True)
     p.add_argument("--url")
-    p.add_argument("--budget-max-usd", type=float)
-    p.add_argument("--bid-amount", type=float)
-    p.add_argument("--bid-days", type=int)
+    p.add_argument("--budget-max-usd", type=lambda t: parse_amount(t, "budget-max-usd"))
+    p.add_argument("--bid-amount", type=lambda t: parse_amount(t, "bid-amount"))
+    p.add_argument("--bid-days", type=lambda t: parse_days(t, "bid-days"))
     p.add_argument("--date", help="date found, YYYY-MM-DD (default: today)")
     p.add_argument("--notes")
 
@@ -306,13 +366,13 @@ def build_parser():
     p.add_argument("--job-id", required=True)
     p.add_argument("--platform")
     p.add_argument("--status", choices=STATUSES)
-    p.add_argument("--bid-amount", type=float)
-    p.add_argument("--bid-days", type=int)
+    p.add_argument("--bid-amount", type=lambda t: parse_amount(t, "bid-amount"))
+    p.add_argument("--bid-days", type=lambda t: parse_days(t, "bid-days"))
     p.add_argument("--bid-date", help="date the bid was placed, YYYY-MM-DD")
     p.add_argument("--outcome", help="what happened (won/lost reason, etc.)")
-    p.add_argument("--amount-earned", type=float)
-    p.add_argument("--fee", type=float, help="platform fee on the earnings")
-    p.add_argument("--net", type=float, help="net after fee; auto-computed "
+    p.add_argument("--amount-earned", type=lambda t: parse_amount(t, "amount-earned"))
+    p.add_argument("--fee", type=lambda t: parse_amount(t, "fee"), help="platform fee on the earnings")
+    p.add_argument("--net", type=lambda t: parse_amount(t, "net"), help="net after fee; auto-computed "
                    "from amount_earned - fee when both are given")
     p.add_argument("--notes")
 
@@ -327,7 +387,7 @@ def build_parser():
     p.add_argument("--platform")
 
     p = sub.add_parser("due", help="unanswered bids needing a follow-up")
-    p.add_argument("--days", type=int, default=7,
+    p.add_argument("--days", type=lambda t: parse_days(t, "days"), default=7,
                    help="bid age in days that triggers a follow-up (default: 7)")
 
     p = sub.add_parser("show", help="show one tracked bid in full")
@@ -400,7 +460,10 @@ def main(argv=None):
                 print(f"follow-ups due — {len(due)} unanswered bid(s) "
                       f"older than {args.days} days:")
                 for bid, age in due:
-                    last = (bid.get("follow_ups") or [{}])[-1].get("date")
+                    fu_dates = [f.get("date")
+                                for f in (bid.get("follow_ups") or [])
+                                if isinstance(f, dict) and f.get("date")]
+                    last = max(fu_dates) if fu_dates else None
                     print(f"  {bid['job_id']}  {bid['title']} "
                           f"({bid['platform']}) — bid {age}d ago, "
                           f"last follow-up: {last or 'never'}")

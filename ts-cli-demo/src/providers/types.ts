@@ -28,6 +28,8 @@ export interface ChatMessage {
   name?: string;
   /** Tool-call id this message answers, for `tool`-role messages. */
   toolCallId?: string;
+  /** Tool calls requested by an `assistant`-role message. */
+  toolCalls?: ToolCallRequest[];
 }
 
 /** A single tool call requested by the model. */

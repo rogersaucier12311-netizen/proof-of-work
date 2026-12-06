@@ -53,18 +53,35 @@ FX_TO_USD = {"USD": 1.0, "INR": 0.0114, "EUR": 1.16, "GBP": 1.34,
 
 
 def to_usd(amount, code):
+    """Convert amount in `code` to USD, or None if currency is unknown."""
     if amount is None:
         return 0.0
-    return float(amount) * FX_TO_USD.get((code or "USD").upper(), 1.0)
+    rate = FX_TO_USD.get((code or "USD").upper())
+    if rate is None:
+        return None
+    return float(amount) * rate
 BOOST_WORDS = ["automation", "ai agent", "artificial intelligence",
                "workflow", "zapier", "make.com", "rpa", "chatbot",
                "api integration", "python"]
 
 
-def get(url):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)
+def get(url, retries=3, backoff=1.0):
+    last_err = None
+    for attempt in range(retries):
+        req = urllib.request.Request(url, headers=UA)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            last_err = e
+            if e.code not in (429, 500, 502, 503, 504) or attempt + 1 == retries:
+                raise
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+            last_err = e
+            if attempt + 1 == retries:
+                raise
+        time.sleep(backoff * (2 ** attempt))
+    raise last_err
 
 
 def resolve_skill_ids(names):
@@ -81,6 +98,8 @@ def resolve_skill_ids(names):
     jobs = res.get("jobs", []) if isinstance(res, dict) else res
     wanted = {n.lower(): n for n in names}
     for j in jobs:
+        if not isinstance(j, dict) or "id" not in j:
+            continue
         key = (j.get("name") or "").lower()
         if key in wanted:
             out[wanted[key]] = j["id"]
@@ -123,7 +142,7 @@ def score(p, my_skill_ids, now):
 
     s = 0.0
     s += 2.0 * len(matched)
-    s += min(3.0, max(0.0, bmax_usd) / 100.0)      # budget: +1 per $100 USD max, cap 3
+    s += min(3.0, max(0.0, bmax_usd or 0.0) / 100.0)  # budget: +1 per $100 USD max, cap 3
     s -= min(3.0, bids / 50.0)                     # bid stampede penalty, cap -3
     s += 2.0 if age_h <= 24 else (1.0 if age_h <= 72 else 0.0)
     s += min(3.0, float(boost))
@@ -170,7 +189,7 @@ def main():
         b = p.get("budget", {}) or {}
         code = (p.get("currency") or {}).get("code") or "USD"
         bmax_usd = to_usd(b.get("maximum"), code)
-        if bmax_usd < args.min_max:
+        if (bmax_usd is not None and bmax_usd < args.min_max) or (bmax_usd is None and args.min_max > 0):
             continue
         s, n_match, bids, age_h, _ = score(p, my_skill_ids, now)
         ranked.append({
@@ -181,7 +200,7 @@ def main():
             "budget_min": b.get("minimum"),
             "budget_max": b.get("maximum"),
             "currency": code,
-            "budget_max_usd": round(bmax_usd, 2),
+            "budget_max_usd": round(bmax_usd, 2) if bmax_usd is not None else None,
             "bid_count": bids,
             "age_hours": round(age_h, 1),
             "skills": [j.get("name") for j in p.get("jobs", [])],
@@ -204,13 +223,21 @@ def main():
     print(f"\nranked {len(ranked)} projects (budget max >= ${args.min_max:g} USD) — saved to {outpath}\n")
     for i, r in enumerate(ranked[: args.top], 1):
         age = f"{r['age_hours']:.0f}h ago" if r["age_hours"] < 48 else f"{r['age_hours']/24:.1f}d ago"
+        title = r.get("title") or "(untitled)"
+        bmax_usd = r.get("budget_max_usd")
+        usd_str = f"${bmax_usd:>7g}" if bmax_usd is not None else "    n/a"
         if args.quick:
-            print(f"{i:2d}. [{r['score']:>5}] ${r['budget_max_usd']:>7g} | "
-                  f"{r['bid_count']:>3} bids | {age:>7} | {r['title'][:70]}")
+            print(f"{i:2d}. [{r['score']:>5}] {usd_str} | "
+                  f"{r['bid_count']:>3} bids | {age:>7} | {title[:70]}")
             continue
-        print(f"{i:2d}. [{r['score']:>5}] {r['title']}")
-        print(f"     ${r['budget_min']:g}-${r['budget_max']:g} {r['currency']} "
-              f"(~${r['budget_max_usd']:g} USD max) | "
+        bmin = r.get("budget_min")
+        bmax = r.get("budget_max")
+        bmin_s = f"{bmin:g}" if bmin is not None else "?"
+        bmax_s = f"{bmax:g}" if bmax is not None else "?"
+        usd_note = f"(~${bmax_usd:g} USD max)" if bmax_usd is not None else "(unknown FX)"
+        print(f"{i:2d}. [{r['score']:>5}] {title}")
+        print(f"     ${bmin_s}-${bmax_s} {r['currency']} "
+              f"{usd_note} | "
               f"{r['bid_count']} bids | {age} | {', '.join(r['skills'][:5])}")
         print(f"     {r['url']}")
 

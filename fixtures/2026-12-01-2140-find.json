@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-12-01-2140",
+  "skills": {
+    "Python": 101,
+    "Automation": 102,
+    "AI Automation": 103
+  },
+  "min_max_budget": 20.0,
+  "total_ranked": 1,
+  "projects": [
+    {
+      "id": 40845917,
+      "title": "AI Automation Manager Property Ops",
+      "url": "https://www.freelancer.com/projects/ai-automation/Automation-Manager-Property-Ops.40845917",
+      "budget_min": 10.0,
+      "budget_max": 30.0,
+      "currency": "USD",
+      "budget_max_usd": 30.0,
+      "bid_count": 36,
+      "age_hours": 0.4,
+      "skills": ["Python", "Automation", "AI Automation"],
+      "matched_skills": 3,
+      "score": 9.3,
+      "type": "fixed"
+    }
+  ]
+}

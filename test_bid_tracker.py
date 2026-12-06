@@ -101,6 +101,28 @@ class TestUpdate(unittest.TestCase):
         with self.assertRaises(ValueError):
             bt.update_bid(self.bid, bid_date="yesterday")
 
+    def test_rejected_update_does_not_mutate(self):
+        before = dict(self.bid)
+        with self.assertRaises(ValueError):
+            bt.update_bid(self.bid, status="bid", bid_date="bogus",
+                          bid_amount=5.0)
+        self.assertEqual(self.bid, before)
+
+    def test_net_recomputed_when_fee_changes(self):
+        bt.update_bid(self.bid, amount_earned=100.0, fee=10.0)
+        self.assertEqual(self.bid["net"], 90.0)
+        bt.update_bid(self.bid, fee=20.0)
+        self.assertEqual(self.bid["net"], 80.0)
+
+    def test_negative_and_nan_amounts_rejected(self):
+        with self.assertRaises(ValueError):
+            bt.update_bid(self.bid, bid_amount=-5.0)
+        with self.assertRaises(ValueError):
+            bt.update_bid(self.bid, bid_amount=float("nan"))
+        with self.assertRaises(ValueError):
+            bt.add_bid(self.data, "9", "Neg", "Freelancer",
+                       budget_max_usd=-1.0)
+
 
 class TestFollowUps(unittest.TestCase):
     def test_follow_up_recorded_with_today_by_default(self):
@@ -266,6 +288,16 @@ class TestCLI(unittest.TestCase):
                              "--status", "bid")
             self.assertEqual(r.returncode, 1)
             self.assertIn("no tracked bid", r.stderr)
+
+    def test_cli_negative_and_nan_amounts_fail(self):
+        with tempfile.TemporaryDirectory() as d:
+            ledger = os.path.join(d, "bids.json")
+            for bad in ("-50", "nan", "inf"):
+                r = self.run_cli(ledger, "add", "--job-id", "1",
+                                 "--title", "J", "--platform", "Freelancer",
+                                 "--budget-max-usd", bad)
+                self.assertNotEqual(r.returncode, 0, bad)
+            self.assertFalse(os.path.exists(ledger))
 
     def test_cli_add_duplicate_fails(self):
         with tempfile.TemporaryDirectory() as d:
