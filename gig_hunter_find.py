@@ -127,6 +127,41 @@ def fetch_active(job_id, pages=5):
     return found
 
 
+def fetch_remoteok(skill_names):
+    """Fetch public RemoteOK jobs and normalize to the Freelancer-like shape."""
+    data = get("https://remoteok.com/api")
+    if not isinstance(data, list):
+        return []
+    wanted = {s.lower() for s in skill_names}
+    out = []
+    for item in data:
+        if not isinstance(item, dict) or not item.get("id"):
+            continue
+        tags = [str(t) for t in (item.get("tags") or []) if t]
+        title = item.get("position") or item.get("title") or ""
+        desc = item.get("description") or ""
+        hay = (title + " " + " ".join(tags) + " " + desc).lower()
+        if wanted and not any(w in hay for w in wanted):
+            continue
+        sal_min = item.get("salary_min") or None
+        sal_max = item.get("salary_max") or None
+        out.append({
+            "id": f"rok-{item['id']}",
+            "title": title,
+            "seo_url": None,
+            "url": item.get("url") or f"https://remoteok.com/remote-jobs/{item['id']}",
+            "platform": "RemoteOK",
+            "budget": {"minimum": sal_min, "maximum": sal_max},
+            "currency": {"code": "USD"},
+            "bid_stats": {"bid_count": 0},
+            "time_submitted": item.get("epoch") or 0,
+            "preview_description": desc[:400],
+            "jobs": [{"id": t.lower(), "name": t} for t in tags],
+            "type": "remote",
+        })
+    return out
+
+
 def score(p, my_skill_ids, now):
     """Transparent score: skill matches, budget (USD-normalized), bid pressure, recency, keywords."""
     jobs = p.get("jobs", []) or []

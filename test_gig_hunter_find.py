@@ -78,5 +78,31 @@ class GetAndSearchTests(unittest.TestCase):
         self.assertEqual(ids, {"Python": 1})
 
 
+    def test_fetch_remoteok_normalizes_and_filters(self):
+        payload = [
+            {"legal": "RemoteOK"},
+            {
+                "id": 999,
+                "position": "Python Automation Engineer",
+                "tags": ["python", "api"],
+                "salary_min": 60000,
+                "salary_max": 90000,
+                "epoch": 1700000000,
+                "url": "https://remoteok.com/remote-jobs/999",
+            },
+            {
+                "id": 1000,
+                "position": "Chef",
+                "tags": ["cooking"],
+            },
+        ]
+        with patch("gig_hunter_find.get", return_value=payload):
+            jobs = ghf.fetch_remoteok(["Python"])
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["id"], "rok-999")
+        self.assertEqual(jobs[0]["platform"], "RemoteOK")
+        self.assertEqual(jobs[0]["budget"]["maximum"], 90000)
+
+
 if __name__ == "__main__":
     unittest.main()
