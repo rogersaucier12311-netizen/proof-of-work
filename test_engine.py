@@ -10,6 +10,7 @@ from http.server import HTTPServer
 import dashboard
 from engine.pipeline_exec import execute_pipeline
 from engine.prompt_synth import synthesize_prompt
+from engine.research import build_research_brief, write_research_brief
 from engine.review import run_dual_review
 
 
@@ -39,6 +40,13 @@ class EngineTests(unittest.TestCase):
             self.assertTrue(report.review_1_contract.passed)
             self.assertTrue(report.review_2_functional.passed)
             self.assertTrue(report.ready_to_submit)
+
+    def test_research_brief_is_bounded_and_clean(self):
+        with tempfile.TemporaryDirectory() as d:
+            brief = build_research_brief("API Sync", ["Fetch JSON", "Save CSV"])
+            self.assertTrue(brief["brief_id"].startswith("res_"))
+            path = write_research_brief(d, "API Sync", ["Fetch JSON", "Save CSV"])
+            self.assertTrue(os.path.exists(path))
 
 
 class DashboardTests(unittest.TestCase):
