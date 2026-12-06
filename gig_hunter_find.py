@@ -40,9 +40,10 @@ UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) gig-hunter-find/0.1"}
 DELAY = 3.0  # seconds between requests
 
 DEFAULT_SKILLS = [
-    "Python", "PHP", "Automation", "AI Development",
-    "RPA Development", "AI Automation", "Software Architecture",
-    "Salesforce App Development",
+    "Python", "TypeScript", "Node.js", "FastAPI",
+    "Automation", "AI Development", "AI Automation",
+    "RPA Development", "Software Architecture",
+    "Linux", "Bash", "PowerShell", "SQLite", "API",
 ]
 # Approximate FX to USD (Nov 2026) — only used to rank budgets fairly.
 # Freelancer budgets come back in the client's currency; scoring INR
@@ -60,9 +61,13 @@ def to_usd(amount, code):
     if rate is None:
         return None
     return float(amount) * rate
-BOOST_WORDS = ["automation", "ai agent", "artificial intelligence",
-               "workflow", "zapier", "make.com", "rpa", "chatbot",
-               "api integration", "python"]
+BOOST_WORDS = [
+    "automation", "ai agent", "artificial intelligence", "workflow",
+    "zapier", "make.com", "n8n", "rpa", "chatbot", "api integration",
+    "python", "typescript", "fastapi", "sqlite", "neo4j", "ollama",
+    "mcp", "openapi", "linux", "bash", "powershell", "security audit",
+    "cli", "etl", "data integration",
+]
 
 
 def get(url, retries=3, backoff=1.0):
