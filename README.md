@@ -101,3 +101,57 @@ OpenAI-compatible call (no key exists for the demo).
 
 Audit scripts and the executable pieces of the AGIOS build land here as
 they are verified to run.
+
+## Working on this repo with an AI assistant
+
+This repo is **public**: any AI assistant with web browsing (including
+ChatGPT) can read its files and README right now at
+<https://github.com/rogersaucier12311-netizen/proof-of-work>. It cannot
+clone, write, or push without Roger connecting GitHub inside ChatGPT —
+that is Roger's decision.
+
+**What this repo is:** public proof of work for freelance contracts —
+working code that runs, with real output. It is *not* the AGIOS build
+itself. The AGIOS V1 build lives in the sibling repo
+[apex-core](https://github.com/rogersaucier12311-netizen/apex-core),
+currently **public temporarily** so AIs can read it (Roger-directed
+Dec 8, 2026) and due to revert to private once the AI-access work is
+working. After the revert, ChatGPT will only see apex-core if Roger
+connects GitHub inside ChatGPT — Roger's decision, not the
+assistant's.
+
+**Entry points:**
+
+- `gig_hunter_find.py` — freelance job finder (stdlib-only Python).
+- `bid_tracker.py` + `bids.json` — bid ledger; `proposal_draft.py` —
+  proposal drafts for human review. Neither sends or places anything.
+- `audits/` — read-only inventory scripts (`phone_audit.sh`,
+  `lenovo_audit.ps1`).
+- `ts-cli-demo/` — TypeScript portfolio demo (not a product; see its
+  README and the "ts-cli-demo" section above).
+
+**How to run the tests:**
+
+```sh
+python3 gig_hunter_find.py --quick
+python3 -m unittest test_bid_tracker.py test_proposal_draft.py   # 53 tests
+cd ts-cli-demo && npm test        # 52/52
+cd ts-cli-demo && scripts/smoke.sh   # 9 passed
+```
+
+**Where continuity state lives:** the continuity mechanism for the AGIOS
+build is stored in Supabase project **AGIOS-CONTINUITY-CORE**, project
+ref `fvdwdwpdlmicqdrxmijd`, `agios` schema (6 tables, 188 rows as of
+Dec 7, 2026). No keys, tokens, or secrets go in any file in this repo —
+the project ref is fine, keys are not.
+
+**The intended multi-agent access path:** the AMACG (AGIOS Multi-Agent
+Continuity Gateway), in progress in apex-core under `amacg/`, is the
+intended way for Meta Muse and other approved AI assets to read and
+contribute to that continuity state. Until the gateway is live, an
+assistant works from this public repo plus whatever Roger shares directly.
+
+**Rules for assistants:** do not push anything without Roger's approval;
+do not make production Supabase changes; never put a secret, key, token,
+or credential in code or docs; and never present `ts-cli-demo` as
+production experience — it is a portfolio demo.
